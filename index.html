@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Breath">
+<meta name="theme-color" content="#0a0e14">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Breath</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #0a0e14;
+  --surface: #111720;
+  --surface2: #161e2a;
+  --inhale: #4fc3f7;
+  --exhale: #81c784;
+  --hold: #ffb74d;
+  --text: #e8edf3;
+  --muted: #4a5568;
+  --border: #1e2d3d;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Cormorant Garamond', serif;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bot);
+}
+
+/* ── TABS ── */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: 14px 0 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  user-select: none;
+}
+.tab.active { color: var(--inhale); border-bottom-color: var(--inhale); }
+
+/* ── PAGES ── */
+.page { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+.page.active { display: flex; }
+
+/* ════════════════════ TRACKER PAGE ════════════════════ */
+#trackPage {
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px 28px;
+}
+
+.phase-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.3em;
+  color: var(--muted);
+  text-transform: uppercase;
+  height: 18px;
+  transition: color 0.3s;
+}
+.phase-label.inhaling { color: var(--inhale); }
+.phase-label.exhaling { color: var(--exhale); }
+
+/* Orb */
+.orb-wrap {
+  position: relative;
+  width: min(72vw, 300px);
+  height: min(72vw, 300px);
+  flex-shrink: 0;
+}
+
+.pulse-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--inhale);
+  opacity: 0;
+  pointer-events: none;
+}
+.pulse-ring.active {
+  animation: pulseOut 1.6s ease-out infinite;
+}
+.pulse-ring.exhale { border-color: var(--exhale); }
+@keyframes pulseOut {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.orb {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #1e3a5f 0%, #0b1929 60%, #070d16 100%);
+  border: 1.5px solid rgba(79,195,247,0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.4s, box-shadow 0.4s, transform 0.25s ease;
+  box-shadow: 0 0 50px rgba(79,195,247,0.06), 0 20px 60px rgba(0,0,0,0.5);
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.orb::before {
+  content: '';
+  position: absolute;
+  top: 12%; left: 18%;
+  width: 28%; height: 18%;
+  background: rgba(255,255,255,0.05);
+  border-radius: 50%;
+  transform: rotate(-30deg);
+}
+.orb.inhaling {
+  border-color: rgba(79,195,247,0.8);
+  box-shadow: 0 0 80px rgba(79,195,247,0.22), 0 20px 60px rgba(0,0,0,0.4);
+  transform: scale(1.06);
+}
+.orb.exhaling {
+  border-color: rgba(129,199,132,0.8);
+  box-shadow: 0 0 70px rgba(129,199,132,0.18), 0 20px 60px rgba(0,0,0,0.5);
+  transform: scale(0.94);
+}
+
+/* Arc SVG */
+.arc-svg {
+  position: absolute;
+  inset: -6px;
+  width: calc(100% + 12px);
+  height: calc(100% + 12px);
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+.arc-track { fill:none; stroke:var(--border); stroke-width:2; }
+.arc-fill { fill:none; stroke:var(--inhale); stroke-width:3; stroke-linecap:round; transition: stroke-dashoffset 0.08s linear, stroke 0.3s; }
+
+.orb-time {
+  font-size: min(18vw, 72px);
+  font-weight: 300;
+  line-height: 1;
+  color: var(--text);
+  transition: color 0.3s;
+  position: relative;
+  z-index: 1;
+}
+.orb.inhaling .orb-time { color: var(--inhale); }
+.orb.exhaling .orb-time { color: var(--exhale); }
+
+.orb-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  margin-top: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Last breath summary */
+.last-breath {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.last-val {
+  text-align: center;
+}
+.last-val .lv-num {
+  font-size: 1.6rem;
+  font-weight: 300;
+  line-height: 1;
+}
+.last-val .lv-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.5rem;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+.last-val.in .lv-num { color: var(--inhale); }
+.last-val.ex .lv-num { color: var(--exhale); }
+.last-val.rt .lv-num { color: var(--hold); font-size: 1.1rem; }
+.divider { width: 1px; height: 36px; background: var(--border); }
+
+/* Bottom instruction */
+.bottom-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.9;
+}
+
+/* ════════════════════ STATS PAGE ════════════════════ */
+#statsPage {
+  overflow-y: auto;
+  padding: 20px;
+  gap: 16px;
+}
+#statsPage::-webkit-scrollbar { display: none; }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+}
+.stat-card.wide { grid-column: span 2; }
+.sc-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.52rem;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.sc-val {
+  font-size: 2.2rem;
+  font-weight: 300;
+  line-height: 1;
+}
+.sc-unit {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.48rem;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  margin-top: 3px;
+}
+.sc-in .sc-val { color: var(--inhale); }
+.sc-ex .sc-val { color: var(--exhale); }
+.sc-rt .sc-val { color: var(--hold); font-size: 1.5rem; }
+.sc-count .sc-val { color: var(--text); font-size: 2.6rem; }
+
+/* Bar chart */
+.bar-chart { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.bar-row { display: flex; align-items: center; gap: 8px; }
+.bar-label { font-family: 'JetBrains Mono', monospace; font-size: 0.48rem; color: var(--muted); width: 20px; text-align: right; }
+.bar-track { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+.bar-fill.in { background: var(--inhale); }
+.bar-fill.ex { background: var(--exhale); }
+.bar-val { font-family: 'JetBrains Mono', monospace; font-size: 0.48rem; color: var(--muted); width: 30px; }
+
+/* ════════════════════ LOG PAGE ════════════════════ */
+#logPage { overflow-y: auto; }
+#logPage::-webkit-scrollbar { display: none; }
+
+.log-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+.log-toolbar span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.log-toolbar button {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.52rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.log-toolbar button:active { color: #ef5350; border-color: #ef5350; }
+
+.log-col-head {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 70px 52px;
+  gap: 6px;
+  padding: 8px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.48rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+  opacity: 0.7;
+}
+
+.log-entries { flex: 1; overflow-y: auto; padding-bottom: 16px; }
+.log-entries::-webkit-scrollbar { display: none; }
+
+.log-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 70px 52px;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(30,45,61,0.5);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.58rem;
+  align-items: center;
+  animation: fadeRow 0.3s ease;
+}
+@keyframes fadeRow { from { opacity:0; transform: translateY(-4px); } to { opacity:1; } }
+.lr-num { color: var(--muted); font-size: 0.48rem; }
+.lr-in { color: var(--inhale); }
+.lr-ex { color: var(--exhale); }
+.lr-ratio { color: var(--hold); }
+.lr-time { color: var(--muted); font-size: 0.48rem; text-align: right; }
+
+.empty-log {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 10px;
+  padding: 60px 30px;
+}
+.empty-log .big { font-size: 2.5rem; opacity: 0.15; }
+.empty-log p { font-family: 'JetBrains Mono', monospace; font-size: 0.55rem; color: var(--muted); letter-spacing: 0.15em; text-align: center; line-height: 1.8; }
+
+/* install banner */
+.install-banner {
+  display: none;
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+  gap: 10px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.install-banner.show { display: flex; }
+.install-banner p { font-family: 'JetBrains Mono', monospace; font-size: 0.55rem; color: var(--text); letter-spacing: 0.1em; flex: 1; line-height: 1.5; }
+.ib-btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.52rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 7px 12px;
+  border: 1px solid var(--inhale);
+  background: rgba(79,195,247,0.08);
+  color: var(--inhale);
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ib-close {
+  background: none; border: none; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 0 4px;
+}
+</style>
+</head>
+<body>
+
+<!-- Install Banner -->
+<div class="install-banner" id="installBanner">
+  <p>Add Breath to your<br>home screen for quick access</p>
+  <button class="ib-btn" id="installBtn">Install</button>
+  <button class="ib-close" onclick="dismissBanner()">✕</button>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="showPage('track',this)">Track</div>
+  <div class="tab" onclick="showPage('stats',this)">Stats</div>
+  <div class="tab" onclick="showPage('log',this)">Log</div>
+</div>
+
+<!-- ══ TRACKER PAGE ══ -->
+<div class="page active" id="trackPage">
+  <div class="phase-label" id="phaseLabel">ready</div>
+
+  <div class="orb-wrap">
+    <div class="pulse-ring" id="pulseRing"></div>
+    <div class="orb" id="orb"
+      ontouchstart="orbDown(event)" ontouchend="orbUp(event)"
+      onmousedown="orbDown(event)" onmouseup="orbUp(event)">
+      <svg class="arc-svg" viewBox="0 0 212 212">
+        <circle class="arc-track" cx="106" cy="106" r="99"/>
+        <circle class="arc-fill" id="arcFill" cx="106" cy="106" r="99"
+          stroke-dasharray="622" stroke-dashoffset="622"/>
+      </svg>
+      <div class="orb-time" id="orbTime">0.0</div>
+      <div class="orb-hint" id="orbHint">hold to inhale</div>
+    </div>
+  </div>
+
+  <div class="last-breath" id="lastBreath" style="opacity:0.3">
+    <div class="last-val in"><div class="lv-num" id="lastIn">—</div><div class="lv-label">Inhale</div></div>
+    <div class="divider"></div>
+    <div class="last-val ex"><div class="lv-num" id="lastEx">—</div><div class="lv-label">Exhale</div></div>
+    <div class="divider"></div>
+    <div class="last-val rt"><div class="lv-num" id="lastRt">—</div><div class="lv-label">Ratio</div></div>
+  </div>
+
+  <div class="bottom-hint">
+    Hold orb → Inhale &nbsp;·&nbsp; Release → Exhale<br>
+    Release again → Log breath
+  </div>
+</div>
+
+<!-- ══ STATS PAGE ══ -->
+<div class="page" id="statsPage">
+  <div class="stats-grid">
+    <div class="stat-card sc-count wide">
+      <div class="sc-label">Total Breaths</div>
+      <div class="sc-val" id="scTotal">0</div>
+    </div>
+    <div class="stat-card sc-in">
+      <div class="sc-label">Avg Inhale</div>
+      <div class="sc-val" id="scAvgIn">—</div>
+      <div class="sc-unit">seconds</div>
+    </div>
+    <div class="stat-card sc-ex">
+      <div class="sc-label">Avg Exhale</div>
+      <div class="sc-val" id="scAvgEx">—</div>
+      <div class="sc-unit">seconds</div>
+    </div>
+    <div class="stat-card sc-in">
+      <div class="sc-label">Best Inhale</div>
+      <div class="sc-val" id="scMaxIn">—</div>
+      <div class="sc-unit">seconds</div>
+    </div>
+    <div class="stat-card sc-ex">
+      <div class="sc-label">Best Exhale</div>
+      <div class="sc-val" id="scMaxEx">—</div>
+      <div class="sc-unit">seconds</div>
+    </div>
+    <div class="stat-card sc-rt wide">
+      <div class="sc-label">Avg I:E Ratio</div>
+      <div class="sc-val" id="scRatio">—</div>
+      <div class="sc-unit">inhale : exhale</div>
+    </div>
+    <div class="stat-card wide">
+      <div class="sc-label">Last 8 Breaths</div>
+      <div class="bar-chart" id="barChart"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LOG PAGE ══ -->
+<div class="page" id="logPage">
+  <div class="log-toolbar">
+    <span id="logCountLabel">0 breaths</span>
+    <button onclick="clearLog()">Clear All</button>
+  </div>
+  <div class="log-col-head">
+    <span>#</span><span>Inhale</span><span>Exhale</span><span>I:E</span><span>Time</span>
+  </div>
+  <div class="log-entries" id="logEntries">
+    <div class="empty-log">
+      <div class="big">◯</div>
+      <p>No breaths logged yet.<br>Go to Track and breathe.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+let state = 'idle'; // idle | inhaling | exhaling
+let inhaleStart = 0, exhaleStart = 0;
+let inhaleTime = 0;
+let timerRaf = null;
+let log = JSON.parse(localStorage.getItem('breathLog') || '[]');
+
+const CIRC = 622;
+const MAX_SEC = 12;
+
+// ── DOM refs ──
+const orb = document.getElementById('orb');
+const orbTime = document.getElementById('orbTime');
+const orbHint = document.getElementById('orbHint');
+const phaseLabel = document.getElementById('phaseLabel');
+const arcFill = document.getElementById('arcFill');
+const pulseRing = document.getElementById('pulseRing');
+
+// ── Haptic ──
+function haptic(type = 'light') {
+  try {
+    if (navigator.vibrate) {
+      navigator.vibrate(type === 'light' ? 15 : type === 'medium' ? 30 : 50);
+    }
+  } catch(e) {}
+}
+
+// ── Arc ──
+function setArc(sec, color) {
+  const pct = Math.min(sec / MAX_SEC, 1);
+  arcFill.style.strokeDashoffset = CIRC * (1 - pct);
+  arcFill.style.stroke = color;
+}
+function resetArc() { arcFill.style.strokeDashoffset = CIRC; }
+
+// ── Ticker ──
+function startTick(color) {
+  if (timerRaf) cancelAnimationFrame(timerRaf);
+  const ref = state === 'inhaling' ? inhaleStart : exhaleStart;
+  function tick() {
+    const el = (performance.now() - ref) / 1000;
+    orbTime.textContent = el.toFixed(1);
+    setArc(el, color);
+    timerRaf = requestAnimationFrame(tick);
+  }
+  timerRaf = requestAnimationFrame(tick);
+}
+function stopTick() {
+  if (timerRaf) { cancelAnimationFrame(timerRaf); timerRaf = null; }
+}
+
+// ── Phases ──
+function startInhale() {
+  if (state === 'inhaling') return;
+  state = 'inhaling';
+  inhaleStart = performance.now();
+  haptic('light');
+  orb.className = 'orb inhaling';
+  phaseLabel.className = 'phase-label inhaling';
+  phaseLabel.textContent = 'inhale';
+  orbHint.textContent = 'release to exhale';
+  pulseRing.className = 'pulse-ring active';
+  resetArc();
+  startTick('#4fc3f7');
+}
+
+function startExhale() {
+  if (state !== 'inhaling') return;
+  inhaleTime = (performance.now() - inhaleStart) / 1000;
+  state = 'exhaling';
+  exhaleStart = performance.now();
+  haptic('medium');
+  orb.className = 'orb exhaling';
+  phaseLabel.className = 'phase-label exhaling';
+  phaseLabel.textContent = 'exhale';
+  orbHint.textContent = 'release to log';
+  pulseRing.className = 'pulse-ring active exhale';
+  resetArc();
+  startTick('#81c784');
+}
+
+function endBreath() {
+  if (state !== 'exhaling') return;
+  const exhaleTime = (performance.now() - exhaleStart) / 1000;
+  stopTick();
+  haptic('heavy');
+
+  const entry = {
+    inhale: +inhaleTime.toFixed(2),
+    exhale: +exhaleTime.toFixed(2),
+    ratio: +(inhaleTime / exhaleTime).toFixed(2),
+    ts: Date.now()
+  };
+  log.unshift(entry);
+  if (log.length > 200) log = log.slice(0, 200);
+  localStorage.setItem('breathLog', JSON.stringify(log));
+
+  // Update last breath display
+  document.getElementById('lastIn').textContent = entry.inhale + 's';
+  document.getElementById('lastEx').textContent = entry.exhale + 's';
+  document.getElementById('lastRt').textContent = entry.ratio + ':1';
+  document.getElementById('lastBreath').style.opacity = '1';
+
+  state = 'idle';
+  orb.className = 'orb';
+  phaseLabel.className = 'phase-label';
+  phaseLabel.textContent = 'ready';
+  orbHint.textContent = 'hold to inhale';
+  orbTime.textContent = '0.0';
+  pulseRing.className = 'pulse-ring';
+  resetArc();
+}
+
+// ── Orb events ──
+let touching = false;
+function orbDown(e) {
+  e.preventDefault();
+  touching = true;
+  if (state === 'idle') startInhale();
+  else if (state === 'exhaling') endBreath();
+}
+function orbUp(e) {
+  e.preventDefault();
+  if (!touching) return;
+  touching = false;
+  if (state === 'inhaling') startExhale();
+}
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !e.repeat) {
+    e.preventDefault();
+    if (state === 'idle') startInhale();
+    else if (state === 'exhaling') endBreath();
+  }
+});
+document.addEventListener('keyup', e => {
+  if (e.code === 'Space') {
+    if (state === 'inhaling') startExhale();
+  }
+});
+
+// ── Pages ──
+function showPage(name, tabEl) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(name + 'Page').classList.add('active');
+  tabEl.classList.add('active');
+  if (name === 'stats') renderStats();
+  if (name === 'log') renderLog();
+}
+
+// ── Stats ──
+function renderStats() {
+  const n = log.length;
+  document.getElementById('scTotal').textContent = n;
+  if (!n) {
+    ['scAvgIn','scAvgEx','scRatio','scMaxIn','scMaxEx'].forEach(id => document.getElementById(id).textContent = '—');
+    document.getElementById('barChart').innerHTML = '';
+    return;
+  }
+  const avgIn = log.reduce((s,b)=>s+b.inhale,0)/n;
+  const avgEx = log.reduce((s,b)=>s+b.exhale,0)/n;
+  const maxIn = Math.max(...log.map(b=>b.inhale));
+  const maxEx = Math.max(...log.map(b=>b.exhale));
+  document.getElementById('scAvgIn').textContent = avgIn.toFixed(1);
+  document.getElementById('scAvgEx').textContent = avgEx.toFixed(1);
+  document.getElementById('scRatio').textContent = (avgIn/avgEx).toFixed(2)+' : 1';
+  document.getElementById('scMaxIn').textContent = maxIn.toFixed(1);
+  document.getElementById('scMaxEx').textContent = maxEx.toFixed(1);
+
+  // Bar chart – last 8
+  const recent = log.slice(0, 8).reverse();
+  const maxVal = Math.max(...recent.map(b=>Math.max(b.inhale,b.exhale)), 1);
+  const bc = document.getElementById('barChart');
+  bc.innerHTML = recent.map((b,i) => `
+    <div class="bar-row">
+      <span class="bar-label">${i+1}</span>
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px">
+        <div class="bar-track"><div class="bar-fill in" style="width:${(b.inhale/maxVal*100).toFixed(1)}%"></div></div>
+        <div class="bar-track"><div class="bar-fill ex" style="width:${(b.exhale/maxVal*100).toFixed(1)}%"></div></div>
+      </div>
+      <span class="bar-val">${b.inhale}/${b.exhale}</span>
+    </div>
+  `).join('');
+}
+
+// ── Log ──
+function renderLog() {
+  document.getElementById('logCountLabel').textContent = `${log.length} breath${log.length!==1?'s':''}`;
+  const el = document.getElementById('logEntries');
+  if (!log.length) {
+    el.innerHTML = `<div class="empty-log"><div class="big">◯</div><p>No breaths logged yet.<br>Go to Track and breathe.</p></div>`;
+    return;
+  }
+  el.innerHTML = log.map((b,i) => {
+    const d = new Date(b.ts);
+    const t = d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    return `<div class="log-row">
+      <span class="lr-num">${log.length-i}</span>
+      <span class="lr-in">${b.inhale}s</span>
+      <span class="lr-ex">${b.exhale}s</span>
+      <span class="lr-ratio">${b.ratio}:1</span>
+      <span class="lr-time">${t}</span>
+    </div>`;
+  }).join('');
+}
+
+function clearLog() {
+  if (!log.length) return;
+  if (confirm('Clear all breath data?')) {
+    log = [];
+    localStorage.removeItem('breathLog');
+    renderLog();
+    renderStats();
+  }
+}
+
+// ── PWA Install ──
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show banner after 2s if not installed
+  setTimeout(() => {
+    if (!window.matchMedia('(display-mode: standalone)').matches) {
+      document.getElementById('installBanner').classList.add('show');
+    }
+  }, 2000);
+});
+
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    dismissBanner();
+  }
+});
+
+function dismissBanner() {
+  document.getElementById('installBanner').classList.remove('show');
+}
+
+// iOS install tip
+if (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.navigator.standalone) {
+  setTimeout(() => {
+    document.getElementById('installBanner').innerHTML = `
+      <p>Tap <strong>Share</strong> then <strong>Add to Home Screen</strong> to install</p>
+      <button class="ib-close" onclick="dismissBanner()">✕</button>`;
+    document.getElementById('installBanner').classList.add('show');
+  }, 2500);
+}
+
+// ── Service Worker ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// Init last breath from log
+if (log.length) {
+  const b = log[0];
+  document.getElementById('lastIn').textContent = b.inhale+'s';
+  document.getElementById('lastEx').textContent = b.exhale+'s';
+  document.getElementById('lastRt').textContent = b.ratio+':1';
+  document.getElementById('lastBreath').style.opacity = '1';
+}
+</script>
+</body>
+</html>
